@@ -1,0 +1,830 @@
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt" %>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chi Tiết Đơn Hàng - Handicraft Store</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css">
+    <style>
+        .order-detail-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+            margin-bottom: 30px;
+        }
+        .order-header {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+            padding: 30px;
+        }
+        .status-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            display: inline-block;
+        }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-confirmed { background: #cce7ff; color: #004085; }
+        .status-shipping { background: #d1ecf1; color: #0c5460; }
+        .status-delivered { background: #d4edda; color: #155724; }
+        .status-cancelled { 
+            background: #f8d7da; 
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        /* Nút hủy đơn hàng */
+        .cancel-btn {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .cancel-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.4);
+            background: linear-gradient(135deg, #c0392b, #a93226);
+        }
+        .cancel-btn:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .cancel-btn:disabled:hover {
+            background: #95a5a6;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        /* Timeline */
+        .order-timeline {
+            position: relative;
+            padding: 30px 0;
+        }
+        .timeline-track {
+            position: absolute;
+            top: 50%;
+            left: 50px;
+            right: 50px;
+            height: 3px;
+            background: #e9ecef;
+            transform: translateY(-50%);
+        }
+        .timeline-progress {
+            position: absolute;
+            top: 50%;
+            left: 50px;
+            height: 3px;
+            background: #007bff;
+            transform: translateY(-50%);
+            transition: all 0.5s ease;
+        }
+        .timeline-step {
+            position: relative;
+            display: flex;
+            align-items: center;
+            margin-bottom: 40px;
+        }
+        .timeline-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: white;
+            border: 3px solid #e9ecef;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 20px;
+            z-index: 2;
+            transition: all 0.3s ease;
+            font-size: 1.2rem;
+        }
+        .timeline-step.active .timeline-icon {
+            background: #007bff;
+            border-color: #007bff;
+            color: white;
+        }
+        .timeline-step.completed .timeline-icon {
+            background: #28a745;
+            border-color: #28a745;
+            color: white;
+        }
+        .timeline-step.cancelled .timeline-icon {
+            background: #e74c3c;
+            border-color: #e74c3c;
+            color: white;
+        }
+        
+        /* Sản phẩm */
+        .product-item {
+            display: flex;
+            align-items: center;
+            padding: 20px;
+            border: 1px solid #e9ecef;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            background: #f8f9fa;
+            transition: all 0.3s ease;
+        }
+        .product-item:hover {
+            border-color: #007bff;
+            background: white;
+        }
+        .product-image {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-right: 20px;
+        }
+        
+        /* Action buttons */
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 25px;
+        }
+        .btn-custom {
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+        }
+        
+        /* Order summary */
+        .order-summary {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 25px;
+            margin-top: 20px;
+        }
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .summary-row:last-child {
+            border-bottom: none;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+        
+        /* Thông báo */
+        .alert-custom {
+            border-radius: 10px;
+            border: none;
+            padding: 20px;
+        }
+        
+        @media (max-width: 768px) {
+            .timeline-track {
+                left: 30px;
+                right: 30px;
+            }
+            .timeline-progress {
+                left: 30px;
+            }
+            .timeline-icon {
+                width: 40px;
+                height: 40px;
+                margin-right: 15px;
+            }
+            .action-buttons {
+                flex-direction: column;
+            }
+            .btn-custom {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container py-4">
+        <!-- Breadcrumb Navigation -->
+        <nav aria-label="breadcrumb" class="mb-4">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/" class="text-decoration-none">🏠 Trang chủ</a></li>
+                <li class="breadcrumb-item"><a href="/don-hang" class="text-decoration-none">📦 Đơn hàng của tôi</a></li>
+                <li class="breadcrumb-item active">Chi tiết đơn hàng</li>
+            </ol>
+        </nav>
+
+        <div class="order-detail-container">
+            <!-- Header -->
+            <div class="order-header">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <h2 class="mb-2">Đơn Hàng #${order.orderCode}</h2>
+                        <div class="d-flex align-items-center gap-3 flex-wrap">
+                            <span class="status-badge status-${order.orderStatus.toLowerCase()}">
+                                ${order.statusDisplay}
+                            </span>
+                            <span class="text-light">
+                                <i class="bi bi-calendar3"></i> 
+                                Đặt ngày <fmt:formatDate value="${order.createdAt}" pattern="dd/MM/yyyy"/>
+                            </span>
+                            <c:if test="${not empty order.cancelledAt}">
+                                <span class="text-light">
+                                    <i class="bi bi-x-circle"></i>
+                                    Hủy ngày <fmt:formatDate value="${order.cancelledAt}" pattern="dd/MM/yyyy"/>
+                                </span>
+                            </c:if>
+                        </div>
+                    </div>
+                    <div class="col-md-4 text-md-end">
+                        <h3 class="text-warning mb-0">
+                            <fmt:formatNumber value="${order.totalAmount}" type="number" /> VNĐ
+                        </h3>
+                        <small class="text-light">Đã bao gồm phí vận chuyển</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <!-- Timeline & Sản phẩm -->
+                <div class="col-lg-8">
+                    <div class="p-4">
+                        <!-- Thông báo trạng thái -->
+                        <c:if test="${order.canCancel}">
+                            <div class="alert alert-warning alert-custom">
+                                <div class="d-flex align-items-center">
+                                    <i class="bi bi-info-circle-fill text-warning me-3 fs-4"></i>
+                                    <div>
+                                        <h5 class="alert-heading mb-2">Đơn hàng có thể hủy</h5>
+                                        <p class="mb-0">Bạn có thể hủy đơn hàng này vì đơn hàng chưa được giao. 
+                                        Sau khi hủy, đơn hàng sẽ không thể khôi phục.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </c:if>
+
+                        <c:if test="${order.orderStatus == 'CANCELLED'}">
+                            <div class="alert alert-danger alert-custom">
+                                <div class="d-flex align-items-center">
+                                    <i class="bi bi-x-circle-fill text-danger me-3 fs-4"></i>
+                                    <div>
+                                        <h5 class="alert-heading mb-2">Đơn hàng đã hủy</h5>
+                                        <p class="mb-1"><strong>Lý do hủy:</strong> ${order.cancelReason}</p>
+                                        <p class="mb-0"><strong>Thời gian hủy:</strong> 
+                                            <fmt:formatDate value="${order.cancelledAt}" pattern="HH:mm dd/MM/yyyy"/>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </c:if>
+
+                        <!-- Timeline trạng thái -->
+                        <h4 class="mb-4">
+                            <i class="bi bi-bar-chart-steps text-primary me-2"></i>
+                            Tiến trình đơn hàng
+                        </h4>
+                        
+                        <div class="order-timeline">
+                            <div class="timeline-track"></div>
+                            <div class="timeline-progress" id="timelineProgress" style="width: ${order.progressPercentage}%"></div>
+                            
+                            <!-- Đặt hàng -->
+                            <div class="timeline-step completed">
+                                <div class="timeline-icon">
+                                    <i class="bi bi-cart-check"></i>
+                                </div>
+                                <div class="timeline-content">
+                                    <h6 class="mb-1 fw-bold">Đơn hàng đã đặt</h6>
+                                    <p class="text-muted mb-0">
+                                        <fmt:formatDate value="${order.createdAt}" pattern="HH:mm dd/MM/yyyy"/>
+                                    </p>
+                                    <small class="text-success">
+                                        <i class="bi bi-check-circle-fill"></i> Đơn hàng đã được tiếp nhận
+                                    </small>
+                                </div>
+                            </div>
+                            
+                            <!-- Xác nhận -->
+                            <div class="timeline-step ${order.stepConfirmed}">
+                                <div class="timeline-icon">
+                                    <i class="bi bi-check-circle"></i>
+                                </div>
+                                <div class="timeline-content">
+                                    <h6 class="mb-1 fw-bold">Đã xác nhận</h6>
+                                    <c:if test="${not empty order.confirmedAt}">
+                                        <p class="text-muted mb-0">
+                                            <fmt:formatDate value="${order.confirmedAt}" pattern="HH:mm dd/MM/yyyy"/>
+                                        </p>
+                                        <small class="text-success">
+                                            <i class="bi bi-check-circle-fill"></i> Đơn hàng đã được xác nhận
+                                        </small>
+                                    </c:if>
+                                    <c:if test="${empty order.confirmedAt}">
+                                        <small class="text-muted">Đang chờ xác nhận từ cửa hàng</small>
+                                    </c:if>
+                                </div>
+                            </div>
+                            
+                            <!-- Vận chuyển -->
+                            <div class="timeline-step ${order.stepShipping}">
+                                <div class="timeline-icon">
+                                    <i class="bi bi-truck"></i>
+                                </div>
+                                <div class="timeline-content">
+                                    <h6 class="mb-1 fw-bold">Đang vận chuyển</h6>
+                                    <c:if test="${not empty order.shippedAt}">
+                                        <p class="text-muted mb-0">
+                                            <fmt:formatDate value="${order.shippedAt}" pattern="HH:mm dd/MM/yyyy"/>
+                                        </p>
+                                        <c:if test="${not empty order.trackingNumber}">
+                                            <small class="text-info">
+                                                <i class="bi bi-upc-scan"></i> Mã theo dõi: ${order.trackingNumber}
+                                            </small>
+                                        </c:if>
+                                    </c:if>
+                                    <c:if test="${empty order.shippedAt}">
+                                        <small class="text-muted">Chưa bắt đầu vận chuyển</small>
+                                    </c:if>
+                                </div>
+                            </div>
+                            
+                            <!-- Giao hàng -->
+                            <div class="timeline-step ${order.stepDelivered}">
+                                <div class="timeline-icon">
+                                    <i class="bi bi-house-check"></i>
+                                </div>
+                                <div class="timeline-content">
+                                    <h6 class="mb-1 fw-bold">Giao hàng thành công</h6>
+                                    <c:if test="${not empty order.deliveredAt}">
+                                        <p class="text-muted mb-0">
+                                            <fmt:formatDate value="${order.deliveredAt}" pattern="HH:mm dd/MM/yyyy"/>
+                                        </p>
+                                        <small class="text-success">
+                                            <i class="bi bi-check-circle-fill"></i> Đơn hàng đã được giao thành công
+                                        </small>
+                                    </c:if>
+                                    <c:if test="${empty order.deliveredAt}">
+                                        <small class="text-muted">Đang chờ giao hàng</small>
+                                    </c:if>
+                                </div>
+                            </div>
+
+                            <!-- Hủy đơn hàng (nếu có) -->
+                            <c:if test="${order.orderStatus == 'CANCELLED'}">
+                                <div class="timeline-step cancelled">
+                                    <div class="timeline-icon">
+                                        <i class="bi bi-x-circle"></i>
+                                    </div>
+                                    <div class="timeline-content">
+                                        <h6 class="mb-1 fw-bold">Đơn hàng đã hủy</h6>
+                                        <p class="text-muted mb-0">
+                                            <fmt:formatDate value="${order.cancelledAt}" pattern="HH:mm dd/MM/yyyy"/>
+                                        </p>
+                                        <small class="text-danger">
+                                            <i class="bi bi-x-circle-fill"></i> Đơn hàng đã được hủy
+                                        </small>
+                                    </div>
+                                </div>
+                            </c:if>
+                        </div>
+
+                        <!-- Thông tin sản phẩm -->
+                        <div class="mt-5">
+                            <h4 class="mb-4">
+                                <i class="bi bi-box-seam text-primary me-2"></i>
+                                Sản phẩm đã đặt
+                            </h4>
+                            <c:forEach var="item" items="${order.orderItems}">
+                                <div class="product-item">
+                                    <img src="${item.product.mainImage}" alt="${item.product.name}" class="product-image">
+                                    <div class="flex-grow-1">
+                                        <h6 class="mb-2 fw-bold text-primary">${item.product.name}</h6>
+                                        <div class="d-flex flex-wrap gap-3 text-muted mb-2">
+                                            <span><i class="bi bi-tag"></i> ${item.product.material}</span>
+                                            <span><i class="bi bi-rulers"></i> ${item.product.dimensions}</span>
+                                            <span><i class="bi bi-upc"></i> SKU: ${item.product.id}</span>
+                                        </div>
+                                        <div class="text-success fw-bold">
+                                            <fmt:formatNumber value="${item.unitPrice}" type="number" /> VNĐ
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="bg-light rounded p-2 mb-2">
+                                            <small class="text-muted d-block">Số lượng</small>
+                                            <strong class="fs-5">${item.quantity}</strong>
+                                        </div>
+                                        <div class="fw-bold text-success fs-5">
+                                            <fmt:formatNumber value="${item.totalPrice}" type="number" /> VNĐ
+                                        </div>
+                                    </div>
+                                </div>
+                            </c:forEach>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sidebar thông tin -->
+                <div class="col-lg-4">
+                    <div class="p-4">
+                        <!-- Thông tin giao hàng -->
+                        <div class="mb-4">
+                            <h5 class="mb-3">
+                                <i class="bi bi-truck text-primary me-2"></i>
+                                Thông tin giao hàng
+                            </h5>
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-body">
+                                    <h6 class="card-title text-primary mb-3">
+                                        <i class="bi bi-person-circle me-2"></i>${order.fullName}
+                                    </h6>
+                                    <div class="mb-2">
+                                        <i class="bi bi-telephone text-muted me-2"></i>
+                                        <span class="text-dark">${order.phone}</span>
+                                    </div>
+                                    <div class="mb-2">
+                                        <i class="bi bi-envelope text-muted me-2"></i>
+                                        <span class="text-dark">${order.email}</span>
+                                    </div>
+                                    <div class="mb-0">
+                                        <i class="bi bi-geo-alt text-muted me-2"></i>
+                                        <span class="text-dark">${order.shippingAddress}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Thanh toán & Vận chuyển -->
+                        <div class="mb-4">
+                            <h5 class="mb-3">
+                                <i class="bi bi-credit-card text-primary me-2"></i>
+                                Thanh toán & Vận chuyển
+                            </h5>
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <strong class="d-block mb-1">Phương thức thanh toán:</strong>
+                                        <span class="badge bg-primary">${order.paymentMethodDisplay}</span>
+                                    </div>
+                                    <div class="mb-3">
+                                        <strong class="d-block mb-1">Phương thức vận chuyển:</strong>
+                                        <span class="badge bg-info text-dark">${order.shippingMethodDisplay}</span>
+                                    </div>
+                                    <c:if test="${not empty order.orderNote}">
+                                        <div>
+                                            <strong class="d-block mb-1">Ghi chú đơn hàng:</strong>
+                                            <p class="text-muted mb-0">${order.orderNote}</p>
+                                        </div>
+                                    </c:if>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tóm tắt thanh toán -->
+                        <div class="order-summary">
+                            <h5 class="mb-3">
+                                <i class="bi bi-receipt text-primary me-2"></i>
+                                Tóm tắt thanh toán
+                            </h5>
+                            <div class="summary-row">
+                                <span>Tạm tính:</span>
+                                <span><fmt:formatNumber value="${order.subtotal}" type="number" /> VNĐ</span>
+                            </div>
+                            <div class="summary-row">
+                                <span>Phí vận chuyển:</span>
+                                <span><fmt:formatNumber value="${order.shippingFee}" type="number" /> VNĐ</span>
+                            </div>
+                            <c:if test="${order.discount > 0}">
+                                <div class="summary-row text-success">
+                                    <span>Giảm giá:</span>
+                                    <span>-<fmt:formatNumber value="${order.discount}" type="number" /> VNĐ</span>
+                                </div>
+                            </c:if>
+                            <div class="summary-row">
+                                <span class="fw-bold">Tổng cộng:</span>
+                                <span class="text-danger fw-bold fs-5">
+                                    <fmt:formatNumber value="${order.totalAmount}" type="number" /> VNĐ
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Nút hành động -->
+                        <div class="action-buttons">
+                            <c:if test="${order.canCancel}">
+                                <button class="cancel-btn" onclick="showCancelModal('${order.orderCode}')">
+                                    <i class="bi bi-x-circle"></i>
+                                    Hủy đơn hàng
+                                </button>
+                            </c:if>
+                            <c:if test="${order.canReorder}">
+                                <a href="javascript:void(0)" class="btn-custom btn btn-outline-primary" onclick="reorder('${order.orderCode}')">
+                                    <i class="bi bi-arrow-repeat"></i>
+                                    Đặt lại
+                                </a>
+                            </c:if>
+                            <a href="/don-hang" class="btn-custom btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i>
+                                Quay lại
+                            </a>
+                            <a href="/san-pham" class="btn-custom btn btn-outline-success">
+                                <i class="bi bi-bag-plus"></i>
+                                Mua thêm
+                            </a>
+                        </div>
+
+                        <!-- Thông tin hỗ trợ -->
+                        <div class="mt-4 p-3 bg-light rounded">
+                            <h6 class="mb-2">
+                                <i class="bi bi-headset text-primary me-2"></i>
+                                Cần hỗ trợ?
+                            </h6>
+                            <p class="text-muted mb-2 small">
+                                Liên hệ chúng tôi nếu bạn có bất kỳ câu hỏi nào về đơn hàng.
+                            </p>
+                            <div class="d-flex gap-2">
+                                <a href="tel:0123456789" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-telephone"></i> Gọi ngay
+                                </a>
+                                <a href="/lien-he" class="btn btn-sm btn-outline-secondary">
+                                    <i class="bi bi-chat-dots"></i> Chat
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal xác nhận hủy đơn hàng -->
+    <div class="modal fade" id="cancelOrderModal" tabindex="-1" aria-labelledby="cancelOrderModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title" id="cancelOrderModalLabel">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                        Xác nhận hủy đơn hàng
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning border-0">
+                        <h6 class="alert-heading mb-3">Bạn có chắc muốn hủy đơn hàng này?</h6>
+                        <div class="mb-3">
+                            <strong>Mã đơn hàng:</strong> 
+                            <span id="cancelOrderCode" class="badge bg-dark ms-2"></span>
+                        </div>
+                        <div class="mb-3">
+                            <strong>Sản phẩm:</strong>
+                            <div id="cancelProductNames" class="mt-1 p-2 bg-white rounded border"></div>
+                        </div>
+                    </div>
+                    
+                    <form id="cancelForm">
+                        <div class="mb-3">
+                            <label for="cancelReason" class="form-label fw-bold">
+                                <i class="bi bi-chat-left-text me-1"></i>
+                                Lý do hủy đơn hàng *
+                            </label>
+                            <select class="form-select" id="cancelReason" required>
+                                <option value="">-- Chọn lý do hủy --</option>
+                                <option value="change_mind">Thay đổi nhu cầu mua sắm</option>
+                                <option value="found_cheaper">Tìm thấy sản phẩm giá tốt hơn</option>
+                                <option value="shipping_time">Thời gian giao hàng không phù hợp</option>
+                                <option value="wrong_info">Nhập sai thông tin đơn hàng</option>
+                                <option value="duplicate_order">Đặt trùng đơn hàng</option>
+                                <option value="payment_issue">Vấn đề thanh toán</option>
+                                <option value="other">Lý do khác</option>
+                            </select>
+                            <div class="form-text">Vui lòng chọn lý do hủy đơn hàng</div>
+                        </div>
+                        
+                        <div class="mb-3" id="otherReasonContainer" style="display: none;">
+                            <label for="otherReason" class="form-label fw-bold">
+                                <i class="bi bi-pencil me-1"></i>
+                                Mô tả lý do khác
+                            </label>
+                            <textarea class="form-control" id="otherReason" rows="3" 
+                                      placeholder="Vui lòng mô tả chi tiết lý do bạn muốn hủy đơn hàng..."
+                                      maxlength="500"></textarea>
+                            <div class="form-text">
+                                <span id="charCount">0</span>/500 ký tự
+                            </div>
+                        </div>
+                    </form>
+                    
+                    <div class="alert alert-info border-0 mt-3">
+                        <h6 class="alert-heading mb-2">
+                            <i class="bi bi-info-circle me-1"></i>
+                            Thông tin quan trọng
+                        </h6>
+                        <ul class="mb-0 small">
+                            <li>Bạn chỉ có thể hủy đơn hàng khi đơn hàng chưa được giao</li>
+                            <li>Sau khi hủy, đơn hàng sẽ không thể khôi phục</li>
+                            <li>Tiền sẽ được hoàn trả (nếu đã thanh toán) trong vòng 3-5 ngày làm việc</li>
+                            <li>Mọi thắc mắc vui lòng liên hệ bộ phận hỗ trợ</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-arrow-left me-1"></i>
+                        Quay lại
+                    </button>
+                    <button type="button" class="btn btn-danger" id="confirmCancelBtn">
+                        <i class="bi bi-x-circle me-1"></i>
+                        Xác nhận hủy đơn hàng
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast thông báo thành công -->
+    <div class="toast-container position-fixed top-0 end-0 p-3">
+        <div id="cancelSuccessToast" class="toast" role="alert" aria-live="assertive" aria-atomic="true" data-bs-delay="5000">
+            <div class="toast-header bg-success text-white">
+                <i class="bi bi-check-circle-fill me-2"></i>
+                <strong class="me-auto">Thành công</strong>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body">
+                <i class="bi bi-check2-circle text-success me-2"></i>
+                Đã hủy đơn hàng thành công!
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Khởi tạo modal và toast
+        let cancelModal = null;
+        let successToast = null;
+        let currentOrderCode = '';
+
+        document.addEventListener('DOMContentLoaded', function() {
+            cancelModal = new bootstrap.Modal(document.getElementById('cancelOrderModal'));
+            successToast = new bootstrap.Toast(document.getElementById('cancelSuccessToast'));
+        });
+
+        // Hiển thị modal hủy đơn hàng
+        function showCancelModal(orderCode) {
+            currentOrderCode = orderCode;
+            
+            // Điền thông tin đơn hàng
+            document.getElementById('cancelOrderCode').textContent = orderCode;
+            document.getElementById('cancelProductNames').innerHTML = getProductNames();
+            
+            // Reset form
+            document.getElementById('cancelForm').reset();
+            document.getElementById('otherReasonContainer').style.display = 'none';
+            document.getElementById('charCount').textContent = '0';
+            document.getElementById('confirmCancelBtn').disabled = false;
+            document.getElementById('confirmCancelBtn').innerHTML = 
+                '<i class="bi bi-x-circle me-1"></i> Xác nhận hủy đơn hàng';
+            
+            // Hiển thị modal
+            cancelModal.show();
+        }
+
+        // Xử lý thay đổi lý do hủy
+        document.getElementById('cancelReason').addEventListener('change', function() {
+            const otherReasonContainer = document.getElementById('otherReasonContainer');
+            if (this.value === 'other') {
+                otherReasonContainer.style.display = 'block';
+            } else {
+                otherReasonContainer.style.display = 'none';
+            }
+        });
+
+        // Đếm ký tự cho lý do khác
+        document.getElementById('otherReason').addEventListener('input', function() {
+            document.getElementById('charCount').textContent = this.value.length;
+        });
+
+        // Xác nhận hủy đơn hàng
+        document.getElementById('confirmCancelBtn').addEventListener('click', function() {
+            const cancelReason = document.getElementById('cancelReason').value;
+            const otherReason = document.getElementById('otherReason').value;
+            
+            // Validate
+            if (!cancelReason) {
+                showAlert('Vui lòng chọn lý do hủy đơn hàng', 'warning');
+                return;
+            }
+            
+            if (cancelReason === 'other' && !otherReason.trim()) {
+                showAlert('Vui lòng mô tả lý do hủy đơn hàng', 'warning');
+                return;
+            }
+            
+            // Disable nút
+            this.disabled = true;
+            this.innerHTML = '<i class="bi bi-hourglass-split me-1"></i> Đang xử lý...';
+            
+            // Gọi API hủy đơn hàng
+            cancelOrder(currentOrderCode, cancelReason, otherReason);
+        });
+
+        // Lấy tên sản phẩm từ đơn hàng
+        function getProductNames() {
+            const productItems = document.querySelectorAll('.product-item');
+            let productNames = [];
+            
+            productItems.forEach(item => {
+                const productName = item.querySelector('h6').textContent;
+                productNames.push(`<div class="text-truncate">• ${productName}</div>`);
+            });
+            
+            return productNames.join('');
+        }
+
+        // Hiển thị cảnh báo
+        function showAlert(message, type = 'warning') {
+            const alertClass = type === 'warning' ? 'alert-warning' : 'alert-danger';
+            const alertHtml = `
+                <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            
+            // Thêm alert vào modal body
+            const modalBody = document.querySelector('.modal-body');
+            const existingAlert = modalBody.querySelector('.alert');
+            if (existingAlert) {
+                existingAlert.remove();
+            }
+            
+            modalBody.insertAdjacentHTML('afterbegin', alertHtml);
+        }
+
+        // Giả lập hàm hủy đơn hàng
+        function cancelOrder(orderCode, cancelReason, otherReason) {
+            // Giả lập API call
+            setTimeout(() => {
+                // Giả lập thành công
+                const success = Math.random() > 0.2; // 80% thành công
+                
+                if (success) {
+                    // Hiển thị thông báo thành công
+                    successToast.show();
+                    
+                    // Đóng modal
+                    cancelModal.hide();
+                    
+                    // Cập nhật giao diện
+                    updateUIAfterCancellation(orderCode, cancelReason, otherReason);
+                    
+                } else {
+                    // Hiển thị lỗi
+                    showAlert('Có lỗi xảy ra khi hủy đơn hàng. Vui lòng thử lại sau.', 'danger');
+                    
+                    // Reset nút
+                    document.getElementById('confirmCancelBtn').disabled = false;
+                    document.getElementById('confirmCancelBtn').innerHTML = 
+                        '<i class="bi bi-x-circle me-1"></i> Xác nhận hủy đơn hàng';
+                }
+            }, 2000);
+        }
+
+        // Cập nhật giao diện sau khi hủy thành công
+        function updateUIAfterCancellation(orderCode, cancelReason, otherReason) {
+            // Cập nhật trạng thái
+            const statusBadge = document.querySelector('.status-badge');
+            statusBadge.textContent = 'Đã hủy';
+            statusBadge.className = 'status-badge status-cancelled';
+            
+            // Ẩn nút hủy
+            const cancelButton = document.querySelector('.cancel-btn');
+            if (cancelButton) {
+                cancelButton.style.display = 'none';
+            }
+            
+            // Thêm timeline hủy
+            addCancelledTimeline();
+            
+            // Hiển thị thông báo hủy thành công
+            showCancellationSuccessAlert(cancelReason, otherReason);
+            
+            // Cập nhật breadcrumb
+            updateBreadcrumb();
+        }
+
+        // Thêm timeline hủy
+        function addCancelledTimeline() {
+            const timeline = document.querySelector('.
